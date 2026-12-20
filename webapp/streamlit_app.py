@@ -28,17 +28,176 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    :root { color-scheme: dark; }
-    .stApp { background: #07111c; }
-    [data-testid="stHeader"] { background: rgba(7, 17, 28, .92); }
-    [data-testid="stSidebar"] { background: #0b1825; border-right: 1px solid #183247; }
-    [data-testid="stMetric"] {
-        background: linear-gradient(145deg, #102334, #0b1926);
-        border: 1px solid #1c3c51; border-radius: 10px; padding: 14px 16px;
+    :root {
+        color-scheme: dark;
+        --orbit-bg: #07111c;
+        --orbit-panel: #0d1b28;
+        --orbit-card: #102334;
+        --orbit-border: #294155;
+        --orbit-text: #e6edf3;
+        --orbit-muted: #b7c5d1;
+        --orbit-cyan: #52d7e8;
+        --orbit-blue: #68aef5;
+        --orbit-green: #63d995;
+        --orbit-amber: #ffb454;
+        --orbit-red: #ff7078;
     }
-    h1, h2, h3 { color: #e6f4ff; }
-    .mission-kicker { color: #52d7e8; letter-spacing: .16em; font-size: .75rem; }
-    .mission-note { color: #9db3c4; font-size: .9rem; }
+    .stApp,
+    [data-testid="stAppViewContainer"],
+    [data-testid="stMain"] {
+        background: var(--orbit-bg);
+        color: var(--orbit-text);
+    }
+    [data-testid="stMainBlockContainer"] { color: var(--orbit-text); }
+    [data-testid="stHeader"],
+    [data-testid="stToolbar"] { background: rgba(7, 17, 28, .96); }
+    [data-testid="stSidebar"] {
+        background: #091521;
+        border-right: 1px solid var(--orbit-border);
+    }
+    [data-testid="stSidebar"] > div { background: #091521; }
+    h1, h2, h3, h4, h5, h6 { color: #f3f8fc !important; }
+    p, li, label, [data-testid="stCaptionContainer"], [data-testid="stMarkdownContainer"] {
+        color: var(--orbit-muted);
+    }
+    [data-testid="stCaptionContainer"] { color: #aab9c7; }
+    a { color: var(--orbit-cyan); }
+    a:hover { color: #a4eff7; }
+    [data-testid="stTabs"] [role="tablist"] {
+        gap: .35rem;
+        border-bottom: 1px solid var(--orbit-border);
+    }
+    [data-testid="stTabs"] button[role="tab"] {
+        color: var(--orbit-muted);
+        border-radius: 7px 7px 0 0;
+    }
+    [data-testid="stTabs"] button[role="tab"]:hover { color: #f3f8fc; }
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+        color: var(--orbit-cyan);
+        border-bottom-color: var(--orbit-cyan);
+    }
+    [data-testid="stMetric"] {
+        background: linear-gradient(145deg, #12283a, #0d1b28);
+        border: 1px solid var(--orbit-border);
+        border-radius: 10px;
+        padding: 14px 16px;
+    }
+    [data-testid="stMetricLabel"] { color: var(--orbit-muted); }
+    [data-testid="stMetricValue"] { color: #f3f8fc; }
+    [data-testid="stMetricDelta"] { color: var(--orbit-green); }
+    [data-testid="stBaseButton-primary"] {
+        background: var(--orbit-cyan);
+        border-color: var(--orbit-cyan);
+        color: #07111c;
+    }
+    [data-testid="stBaseButton-primary"]:hover {
+        background: #a4eff7;
+        border-color: #a4eff7;
+        color: #07111c;
+    }
+    [data-testid="stBaseButton-secondary"],
+    [data-testid="stBaseButton-tertiary"] {
+        border-color: #3a566b;
+        color: var(--orbit-text);
+    }
+    [data-testid="stBaseButton-secondary"]:hover,
+    [data-testid="stBaseButton-tertiary"]:hover {
+        border-color: var(--orbit-cyan);
+        color: #f3f8fc;
+    }
+    [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+    [data-testid="stNumberInput"] [data-baseweb="input"],
+    [data-testid="stTextInput"] [data-baseweb="input"],
+    [data-testid="stTextArea"] [data-baseweb="textarea"],
+    [data-testid="stDateInput"] [data-baseweb="input"] {
+        background: #101f2d;
+        border-color: #3a566b;
+        color: var(--orbit-text);
+    }
+    [data-testid="stNumberInput"] input,
+    [data-testid="stTextInput"] input,
+    [data-testid="stTextArea"] textarea,
+    [data-testid="stDateInput"] input { color: var(--orbit-text); }
+    [data-baseweb="popover"],
+    [data-baseweb="menu"],
+    ul[role="listbox"] {
+        background: #10202e;
+        border-color: #3a566b;
+    }
+    [role="option"] { color: var(--orbit-text); }
+    [role="option"]:hover,
+    [role="option"][aria-selected="true"] { background: #1d3b50; }
+    [data-testid="stSlider"] [role="slider"] {
+        background: var(--orbit-cyan);
+        border-color: #e6fbff;
+    }
+    [data-testid="stCheckbox"] label,
+    [data-testid="stRadio"] label,
+    [data-testid="stToggle"] label { color: var(--orbit-muted); }
+    [data-testid="stExpander"],
+    [data-testid="stDataFrame"],
+    [data-testid="stTable"],
+    [data-testid="stJson"],
+    [data-testid="stVegaLiteChart"] {
+        background: var(--orbit-panel);
+        border-color: var(--orbit-border);
+        color: var(--orbit-text);
+    }
+    [data-testid="stAlert"] {
+        background: #102334;
+        border: 1px solid #31516a;
+        color: var(--orbit-text);
+    }
+    [data-testid="stAlert"][kind="success"] {
+        background: #10291f;
+        border-color: #26734d;
+    }
+    [data-testid="stAlert"][kind="warning"] {
+        background: #302516;
+        border-color: #8c5c20;
+    }
+    [data-testid="stAlert"][kind="error"] {
+        background: #321b21;
+        border-color: #8e3945;
+    }
+    [data-testid="stAlert"][kind="info"] {
+        background: #102536;
+        border-color: #28627b;
+    }
+    .mission-status-label {
+        color: var(--orbit-muted);
+        font-size: .8rem;
+        font-weight: 600;
+        letter-spacing: .04em;
+        margin-bottom: .5rem;
+    }
+    .mission-state {
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+        border: 1px solid currentColor;
+        border-radius: 999px;
+        padding: .3rem .7rem;
+        font-size: 1rem;
+        font-weight: 700;
+    }
+    .mission-state::before {
+        content: "";
+        width: .5rem;
+        height: .5rem;
+        border-radius: 50%;
+        background: currentColor;
+    }
+    .mission-state--stable { color: var(--orbit-green); background: #10291f; }
+    .mission-state--warning { color: var(--orbit-amber); background: #302516; }
+    .mission-state--alert { color: var(--orbit-red); background: #321b21; }
+    .mission-state--neutral { color: var(--orbit-cyan); background: #102536; }
+    :focus-visible {
+        outline: 2px solid var(--orbit-cyan) !important;
+        outline-offset: 2px;
+    }
+    .mission-kicker { color: var(--orbit-cyan); letter-spacing: .16em; font-size: .75rem; }
+    .mission-note { color: var(--orbit-muted); font-size: .9rem; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -92,7 +251,20 @@ def _reset_mission() -> None:
 def _metric_row(values: list[tuple[str, Any]]) -> None:
     columns = st.columns(len(values))
     for column, (label, value) in zip(columns, values):
-        column.metric(label, value)
+        if label in {"MISSION STATUS", "LOCK"}:
+            if value in {"RUNNING", "LOCKED"}:
+                status_class = "mission-state--stable"
+            elif value in {"PAUSED", "NO LOCK"}:
+                status_class = "mission-state--warning"
+            else:
+                status_class = "mission-state--neutral"
+            column.markdown(
+                f'<div class="mission-status-label">{label}</div>'
+                f'<div class="mission-state {status_class}">{value}</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            column.metric(label, value)
 
 
 st.markdown('<div class="mission-kicker">VIRTUAL FSOC · POINTING, ACQUISITION & TRACKING</div>', unsafe_allow_html=True)
