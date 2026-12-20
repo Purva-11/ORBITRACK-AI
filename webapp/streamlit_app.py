@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -63,18 +64,28 @@ st.markdown(
     [data-testid="stCaptionContainer"] { color: #aab9c7; }
     a { color: var(--orbit-cyan); }
     a:hover { color: #a4eff7; }
-    [data-testid="stTabs"] [role="tablist"] {
-        gap: .35rem;
-        border-bottom: 1px solid var(--orbit-border);
+    [data-testid="stRadio"] > label { display: none; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {
+        gap: .25rem;
     }
-    [data-testid="stTabs"] button[role="tab"] {
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label {
+        box-sizing: border-box;
+        width: 100%;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: .35rem .55rem;
         color: var(--orbit-muted);
-        border-radius: 7px 7px 0 0;
+        transition: background-color .15s ease, border-color .15s ease, color .15s ease;
     }
-    [data-testid="stTabs"] button[role="tab"]:hover { color: #f3f8fc; }
-    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:hover {
+        background: #102334;
+        border-color: #294155;
+        color: #f3f8fc;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {
+        background: #102b3b;
+        border-color: #287c91;
         color: var(--orbit-cyan);
-        border-bottom-color: var(--orbit-cyan);
     }
     [data-testid="stMetric"] {
         background: linear-gradient(145deg, #12283a, #0d1b28);
@@ -198,6 +209,12 @@ st.markdown(
     }
     .mission-kicker { color: var(--orbit-cyan); letter-spacing: .16em; font-size: .75rem; }
     .mission-note { color: var(--orbit-muted); font-size: .9rem; }
+    @media (max-width: 720px) {
+        [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label {
+            padding: .28rem .4rem;
+            font-size: .9rem;
+        }
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -226,6 +243,7 @@ def _ensure_engine(scenario_name: str) -> SimulationEngine:
         st.session_state.engine = SimulationEngine(config)
         st.session_state.active_scenario = scenario_name
         st.session_state.running = False
+        st.session_state.paused = False
         st.session_state.last_output = None
         st.session_state.last_frame_wall_time = None
         st.session_state.target_id = config["targets"]["primary_target_id"]
@@ -242,6 +260,7 @@ def _reset_mission() -> None:
     engine = st.session_state.engine
     engine.reset_mission()
     st.session_state.running = False
+    st.session_state.paused = False
     st.session_state.last_output = None
     st.session_state.last_frame_wall_time = None
     st.session_state.manual_pan_deg = engine.camera.initial_pan_deg
@@ -267,16 +286,43 @@ def _metric_row(values: list[tuple[str, Any]]) -> None:
             column.metric(label, value)
 
 
+def _download_bytes(exporter: Any, suffix: str, *args: Any) -> bytes:
+    with tempfile.TemporaryDirectory() as temp_dir:
+        destination = Path(temp_dir) / f"mission.{suffix}"
+        exporter(destination, *args)
+        return destination.read_bytes()
+
+
+NAV_ITEMS = [
+    "Mission Dashboard",
+    "Live Simulation",
+    "Beacon Detection & Tracking",
+    "Camera Control",
+    "Environmental Disturbances",
+    "Performance Analytics",
+    "Mission Reports",
+    "System Information",
+]
+
 st.markdown('<div class="mission-kicker">VIRTUAL FSOC · POINTING, ACQUISITION & TRACKING</div>', unsafe_allow_html=True)
-st.title("ORBITRACK AI Mission Control")
-st.markdown(
-    '<div class="mission-note">Software simulation only — no physical camera, gimbal, or optical terminal is connected.</div>',
-    unsafe_allow_html=True,
-)
 
 with st.sidebar:
-    st.header("Mission Setup")
-    selected_scenario = st.selectbox("Mission scenario", SCENARIO_NAMES, key="scenario_name")
+    st.markdown("## ORBITRACK AI")
+    st.caption("FSOC PAT LABORATORY")
+    st.subheader("Navigation")
+    selected_page = st.radio(
+        "Mission sections",
+        NAV_ITEMS,
+        key="active_page",
+        label_visibility="collapsed",
+    )
+    st.divider()
+    st.subheader("Mission Controls")
+    selected_scenario = st.selectbox(
+        "Target acquisition mode / mission profile",
+        SCENARIO_NAMES,
+        key="scenario_name",
+    )
 
 engine = _ensure_engine(selected_scenario)
 
@@ -294,20 +340,12 @@ with st.sidebar:
         engine.apply_partial_config({"targets": {"primary_target_id": selected_target}})
         engine.reset_mission()
         st.session_state.running = False
+        st.session_state.paused = False
         st.session_state.last_output = None
         st.session_state.last_frame_wall_time = None
 
-    st.subheader("Environment")
-    preset_names = ["STABLE", "MODERATE", "SEVERE"]
-    selected_preset = st.selectbox("Disturbance preset", preset_names, key="disturbance_preset")
-    if selected_preset != st.session_state.applied_disturbance_preset:
-        preset_config = apply_disturbance_preset(engine.config, selected_preset)
-        engine.apply_partial_config({"disturbances": preset_config["disturbances"]})
-        st.session_state.applied_disturbance_preset = selected_preset
-
-    st.subheader("Virtual Camera")
     selected_mode = st.selectbox(
-        "Control mode",
+        "Camera control mode",
         ["AUTONOMOUS", "MANUAL"],
         key="camera_mode",
         format_func=lambda mode: "Autonomous PID" if mode == "AUTONOMOUS" else "Manual",
@@ -333,20 +371,97 @@ with st.sidebar:
         )
         engine.camera.set_angles(pan, tilt)
 
-    st.divider()
-    start_col, stop_col, reset_col = st.columns(3)
-    if start_col.button("Start", type="primary", width="stretch", disabled=st.session_state.running):
+    tracking_state = (
+        st.session_state.last_output.tracking.tracker.state
+        if st.session_state.last_output
+        else engine.tracker_mgr.kalman.state
+    )
+    if engine.sim_time_s >= engine.duration_s:
+        mission_status = "COMPLETED"
+    elif st.session_state.running:
+        mission_status = "RUNNING"
+    elif st.session_state.paused:
+        mission_status = "PAUSED"
+    elif st.session_state.last_output:
+        mission_status = "STOPPED"
+    else:
+        mission_status = "READY"
+
+    st.markdown("**Mission status**")
+    mission_status_class = {
+        "RUNNING": "mission-state--stable",
+        "COMPLETED": "mission-state--stable",
+        "PAUSED": "mission-state--warning",
+        "STOPPED": "mission-state--warning",
+        "READY": "mission-state--neutral",
+    }[mission_status]
+    st.markdown(
+        f'<div class="mission-state {mission_status_class}">{mission_status}</div>',
+        unsafe_allow_html=True,
+    )
+    tracking_class = (
+        "mission-state--stable"
+        if tracking_state == "TRACKING"
+        else "mission-state--alert"
+        if tracking_state == "TARGET LOST"
+        else "mission-state--warning"
+        if tracking_state in {"ACQUIRING", "PREDICTING", "REACQUIRING"}
+        else "mission-state--neutral"
+    )
+    st.caption("Tracking state")
+    st.markdown(
+        f'<div class="mission-state {tracking_class}">{tracking_state}</div>',
+        unsafe_allow_html=True,
+    )
+
+    if st.button(
+        "Start / Resume",
+        type="primary",
+        width="stretch",
+        disabled=st.session_state.running,
+        key="start_mission",
+    ):
+        if engine.sim_time_s >= engine.duration_s:
+            engine.reset_mission()
+            st.session_state.last_output = None
         st.session_state.running = True
+        st.session_state.paused = False
         st.session_state.last_frame_wall_time = None
-    if stop_col.button("Stop", width="stretch", disabled=not st.session_state.running):
+    pause_col, stop_col = st.columns(2)
+    if pause_col.button(
+        "Pause",
+        width="stretch",
+        disabled=not st.session_state.running,
+        key="pause_mission",
+    ):
         st.session_state.running = False
-    reset_col.button("Reset", width="stretch", on_click=_reset_mission)
+        st.session_state.paused = True
+    if stop_col.button(
+        "Stop",
+        width="stretch",
+        disabled=not (st.session_state.running or st.session_state.paused),
+        key="stop_mission",
+    ):
+        st.session_state.running = False
+        st.session_state.paused = False
+    st.button("Reset", width="stretch", on_click=_reset_mission, key="reset_mission")
     st.caption(f"Scenario: {selected_scenario}")
     st.caption(f"Virtual image: {engine.camera.width} × {engine.camera.height} px")
+    st.divider()
+    st.subheader("Environment")
+    selected_preset = st.selectbox(
+        "Disturbance preset",
+        ["STABLE", "MODERATE", "SEVERE"],
+        key="disturbance_preset",
+    )
+    if selected_preset != st.session_state.applied_disturbance_preset:
+        preset_config = apply_disturbance_preset(engine.config, selected_preset)
+        engine.apply_partial_config({"disturbances": preset_config["disturbances"]})
+        st.session_state.applied_disturbance_preset = selected_preset
 
 
 @st.fragment(run_every=0.25 if st.session_state.running else None)
-def render_mission() -> None:
+def render_page() -> None:
     current: Optional[FrameOutput] = st.session_state.last_output
     if st.session_state.running:
         now = time.perf_counter()
@@ -357,45 +472,48 @@ def render_mission() -> None:
         st.session_state.last_output = current
         if current.mission_complete:
             st.session_state.running = False
+            st.session_state.paused = False
 
     metrics = engine.metrics.summary_dict()
-    tracking_state = current.tracking.tracker.state if current else "STANDBY"
-    status_text = "RUNNING" if st.session_state.running else ("PAUSED" if current else "READY")
+    tracking_state = current.tracking.tracker.state if current else engine.tracker_mgr.kalman.state
+    if engine.sim_time_s >= engine.duration_s:
+        status_text = "COMPLETED"
+    elif st.session_state.running:
+        status_text = "RUNNING"
+    elif st.session_state.paused:
+        status_text = "PAUSED"
+    elif current:
+        status_text = "STOPPED"
+    else:
+        status_text = "READY"
 
-    _metric_row(
-        [
-            ("MISSION STATUS", status_text),
-            ("SIM TIME", f"{metrics['simulation_duration_s']:.2f} s"),
-            ("PAT STATE", tracking_state),
-            ("FRAMES", metrics["total_frames"]),
-            ("LOCK", "LOCKED" if current and current.tracking.tracker.is_locked else "NO LOCK"),
-        ]
+    st.title(selected_page)
+    st.caption(
+        f"Mission {current.mission_id if current else engine.mission_id} · "
+        f"{selected_scenario} · {status_text}"
     )
 
-    dashboard, live, detection, camera, environment, analytics = st.tabs(
-        [
-            "Mission Dashboard",
-            "Live Simulation",
-            "Beacon Detection & Tracking",
-            "Camera Control",
-            "Environmental Disturbances",
-            "Performance Analytics",
-        ]
-    )
-
-    with dashboard:
+    if selected_page == "Mission Dashboard":
+        _metric_row(
+            [
+                ("MISSION STATUS", status_text),
+                ("PAT STATE", tracking_state),
+                ("SIM TIME", f"{metrics['simulation_duration_s']:.2f} s"),
+                ("FRAMES", metrics["total_frames"]),
+                ("LOCK", "LOCKED" if current and current.tracking.tracker.is_locked else "NO LOCK"),
+            ]
+        )
         left, right = st.columns([1.3, 1])
         with left:
             st.subheader("Mission profile")
             st.write(SCENARIOS[selected_scenario]["scenario"]["description"])
             st.caption(
-                f"Mission ID: {current.mission_id if current else engine.mission_id} · "
                 f"Primary beacon: {engine.target_gen.primary_id} · "
                 f"Trajectory: {engine.target_gen.get_primary_target().trajectory}"
             )
             st.info(
-                "All frames, detections, control commands, and metrics on this page come from the repository's "
-                "headless simulation engine."
+                "Frames, detections, control commands, and metrics are generated by the repository's "
+                "headless software simulation; no physical terminal is connected."
             )
         with right:
             st.subheader("Current tracking")
@@ -413,28 +531,41 @@ def render_mission() -> None:
                     }
                 )
             else:
-                st.caption("Start the mission to render camera frames and populate tracking telemetry.")
+                st.caption("Start the mission to render frames and populate tracking telemetry.")
 
-    with live:
+    elif selected_page == "Live Simulation":
         st.subheader("Rendered virtual camera")
         if current:
             image_col, raw_col = st.columns(2)
-            image_col.image(current.processed_frame[:, :, ::-1].copy(), caption="Processed frame · detector / tracker overlay", width="stretch")
-            raw_col.image(current.raw_frame[:, :, ::-1].copy(), caption="Disturbed camera frame", width="stretch")
+            image_col.image(
+                current.processed_frame[:, :, ::-1].copy(),
+                caption="Processed frame · detector / tracker overlay",
+                width="stretch",
+            )
+            raw_col.image(
+                current.raw_frame[:, :, ::-1].copy(),
+                caption="Disturbed camera frame",
+                width="stretch",
+            )
             st.caption(
                 f"Frame {current.frame_index} · {current.proc_time_ms:.1f} ms processing · "
                 f"{current.camera_state['mode']} camera mode"
             )
         else:
-            st.info("Press Start to begin rendering the live software simulation.")
+            st.info("Start the mission to view rendered simulation frames.")
 
-    with detection:
+    elif selected_page == "Beacon Detection & Tracking":
         st.subheader("OpenCV detection and Kalman estimate")
         if current:
             detection_col, state_col = st.columns([1.2, 1])
             with detection_col:
                 if current.mask_frame is not None:
-                    st.image(current.mask_frame, caption="Active HSV segmentation mask", clamp=True, width="stretch")
+                    st.image(
+                        current.mask_frame,
+                        caption="Active HSV segmentation mask",
+                        clamp=True,
+                        width="stretch",
+                    )
                 candidates = [
                     {
                         "Candidate": candidate.label,
@@ -457,16 +588,21 @@ def render_mission() -> None:
                 st.write(
                     {
                         "Estimated centroid (px)": current.tracking.estimated_xy,
-                        "Image velocity (px/s)": (round(tracker.vx_px_s, 2), round(tracker.vy_px_s, 2)),
+                        "Image velocity (px/s)": (
+                            round(tracker.vx_px_s, 2),
+                            round(tracker.vy_px_s, 2),
+                        ),
                         "Covariance trace": round(tracker.covariance_trace, 2),
                         "Frames since detection": tracker.frames_since_detection,
-                        "Mean frame brightness": round(current.tracking.detection.mean_brightness, 1),
+                        "Mean frame brightness": round(
+                            current.tracking.detection.mean_brightness, 1
+                        ),
                     }
                 )
         else:
             st.caption("Detection and tracking outputs appear after the first simulation frame.")
 
-    with camera:
+    elif selected_page == "Camera Control":
         st.subheader("Virtual pan-tilt and PID telemetry")
         camera_state = engine.camera.get_state_dict()
         pan_command = current.tracking.pan_rate_cmd_deg_s if current else 0.0
@@ -492,11 +628,11 @@ def render_mission() -> None:
                 }
             )
         else:
-            st.caption("Use the sidebar to select autonomous PID control or manually set pan and tilt.")
+            st.caption("Choose autonomous PID control or manual virtual gimbal angles in Mission Controls.")
 
-    with environment:
-        st.subheader(f"{engine.disturbances.get_summary_dict()['preset']} disturbance profile")
+    elif selected_page == "Environmental Disturbances":
         summary = engine.disturbances.get_summary_dict()
+        st.subheader(f"{summary['preset']} disturbance profile")
         disturbance_cols = st.columns(4)
         for column, key, title in zip(
             disturbance_cols,
@@ -514,25 +650,29 @@ def render_mission() -> None:
                     "Primary beacon occluded": current.occluded_primary,
                 }
             )
-        st.caption("Preset parameters are applied to the existing atmospheric, vibration, motion, and sensor-noise models.")
+        st.caption("Select a built-in disturbance preset under Mission Controls.")
 
-    with analytics:
+    elif selected_page == "Performance Analytics":
         st.subheader("Measured mission performance")
-        summary = engine.metrics.summary_dict()
         _metric_row(
             [
-                ("AVG. TRACKING ERROR", f"{summary['average_tracking_error_deg']:.3f}°"),
-                ("RMS TRACKING ERROR", f"{summary['rms_tracking_error_deg']:.3f}°"),
-                ("DETECTION RATE", f"{summary['detection_success_rate_pct']:.1f}%"),
-                ("LOCK RETENTION", f"{summary['lock_retention_rate_pct']:.1f}%"),
+                ("AVG. TRACKING ERROR", f"{metrics['average_tracking_error_deg']:.3f}°"),
+                ("RMS TRACKING ERROR", f"{metrics['rms_tracking_error_deg']:.3f}°"),
+                ("DETECTION RATE", f"{metrics['detection_success_rate_pct']:.1f}%"),
+                ("LOCK RETENTION", f"{metrics['lock_retention_rate_pct']:.1f}%"),
             ]
         )
         _metric_row(
             [
-                ("ACQUISITION TIME", f"{summary['beacon_acquisition_time_s']:.2f} s" if summary["beacon_acquisition_time_s"] is not None else "—"),
-                ("AVG. PROCESSING", f"{summary['average_processing_time_ms']:.1f} ms"),
-                ("AVG. FPS", f"{summary['average_fps']:.1f}"),
-                ("TRACKING-LOSS FRAMES", summary["tracking_loss_frames"]),
+                (
+                    "ACQUISITION TIME",
+                    f"{metrics['beacon_acquisition_time_s']:.2f} s"
+                    if metrics["beacon_acquisition_time_s"] is not None
+                    else "—",
+                ),
+                ("AVG. PROCESSING", f"{metrics['average_processing_time_ms']:.1f} ms"),
+                ("AVG. FPS", f"{metrics['average_fps']:.1f}"),
+                ("TRACKING-LOSS FRAMES", metrics["tracking_loss_frames"]),
             ]
         )
         if engine.metrics.times_s:
@@ -551,9 +691,112 @@ def render_mission() -> None:
                     "Detection confidence": list(engine.metrics.conf_history),
                 }
             )
-        st.caption(
-            "Metrics are calculated from simulation telemetry; they are not hardware measurements or flight validation."
+        st.caption("Metrics use simulation telemetry and are not hardware measurements or flight validation.")
+
+    elif selected_page == "Mission Reports":
+        st.subheader("Current mission report and telemetry")
+        st.write(
+            {
+                "Mission ID": engine.mission_id,
+                "Scenario": engine.config["scenario"]["name"],
+                "Outcome": status_text,
+                "Metrics": metrics,
+                "Disturbances": engine.disturbances.get_summary_dict(),
+            }
+        )
+        history = engine.logger.load_history()
+        if history:
+            st.markdown("**Recorded mission history**")
+            st.dataframe(list(reversed(history)), hide_index=True, width="stretch")
+        else:
+            st.caption("No previously finalized missions are recorded in this runtime.")
+        if engine.metrics.total_frames:
+            payload = {
+                "mission_id": engine.mission_id,
+                "scenario_name": engine.config["scenario"]["name"],
+                "outcome": status_text,
+                "metrics": metrics,
+                "disturbances": engine.disturbances.get_summary_dict(),
+                "configuration": engine.config,
+                "events": [
+                    {
+                        "sim_time_s": event.sim_time_s,
+                        "event_type": event.event_type,
+                        "description": event.description,
+                    }
+                    for event in engine.metrics.events
+                ],
+            }
+            csv_col, json_col = st.columns(2)
+            csv_col.download_button(
+                "Download mission telemetry CSV",
+                data=_download_bytes(engine.logger.export_csv, "csv"),
+                file_name=f"{engine.mission_id}_telemetry.csv",
+                mime="text/csv",
+                width="stretch",
+            )
+            json_col.download_button(
+                "Download mission summary JSON",
+                data=_download_bytes(engine.logger.export_json, "json", payload),
+                file_name=f"{engine.mission_id}_summary.json",
+                mime="application/json",
+                width="stretch",
+            )
+        else:
+            st.info("Run at least one simulation frame to create downloadable mission telemetry.")
+        st.warning("PDF report export and configuration file management remain desktop-only.")
+
+    elif selected_page == "System Information":
+        st.subheader(engine.config["app"]["subtitle"])
+        st.write(
+            {
+                "Application": engine.config["app"]["name"],
+                "Application version": engine.config["app"]["version"],
+                "Mission scenario": engine.config["scenario"]["name"],
+                "Simulation mode": "Software-only virtual camera; no hardware connected",
+                "Python version": sys.version.split()[0],
+                "Streamlit version": st.__version__,
+            }
+        )
+        st.markdown("**Active simulation configuration**")
+        st.write(
+            {
+                "Virtual image resolution": (
+                    f"{engine.camera.width} × {engine.camera.height} px"
+                ),
+                "Target frame rate": engine.target_fps,
+                "Camera FOV": (
+                    f"{engine.camera.hfov_deg:.1f}° H × {engine.camera.vfov_deg:.1f}° V"
+                ),
+                "Pan limits": (
+                    engine.camera.pan_min_deg,
+                    engine.camera.pan_max_deg,
+                ),
+                "Tilt limits": (
+                    engine.camera.tilt_min_deg,
+                    engine.camera.tilt_max_deg,
+                ),
+                "Beacon count": len(engine.target_gen.targets),
+                "Primary beacon": engine.target_gen.primary_id,
+                "Disturbance preset": engine.disturbances.preset_name,
+            }
+        )
+        st.markdown("**Active software components**")
+        st.write(
+            {
+                "Scene renderer": type(engine.renderer).__name__,
+                "OpenCV detector": type(engine.tracker_mgr.detector).__name__,
+                "Kalman tracker": type(engine.tracker_mgr.kalman).__name__,
+                "Pan-tilt controller": type(engine.tracker_mgr.controller).__name__,
+                "Disturbance manager": type(engine.disturbances).__name__,
+                "Performance metrics": type(engine.metrics).__name__,
+            }
+        )
+        st.info(engine.config["app"]["baseline_note"])
+        st.warning(
+            "This software simulation is not hardware-validated and does not provide live laser transmission "
+            "or fine optical alignment."
         )
 
 
-render_mission()
+render_page()
