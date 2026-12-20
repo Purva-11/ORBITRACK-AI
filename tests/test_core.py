@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import math
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -19,6 +22,23 @@ from core.coordinate_system import (
 )
 from core.target_generator import TargetGenerator
 from core.virtual_camera import VirtualCamera
+
+
+def test_simulation_engine_import_avoids_desktop_and_optional_analytics():
+    script = (
+        "import sys; from core.simulation_engine import SimulationEngine; "
+        "assert not any(name.startswith('PySide6') for name in sys.modules); "
+        "assert 'analytics.report_generator' not in sys.modules; "
+        "assert 'analytics.scenario_evaluator' not in sys.modules"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_spherical_world_roundtrip():
