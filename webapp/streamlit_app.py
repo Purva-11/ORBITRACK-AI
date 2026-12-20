@@ -256,6 +256,66 @@ def _ensure_engine(scenario_name: str) -> SimulationEngine:
     return st.session_state.engine
 
 
+def _initialize_session_state() -> None:
+    state = st.session_state
+    engine = state.get("engine")
+    engine_scenario = None
+    if engine is not None:
+        engine_scenario = next(
+            (
+                name
+                for name, scenario in SCENARIOS.items()
+                if scenario["scenario"]["name"]
+                == engine.config.get("scenario", {}).get("name")
+            ),
+            None,
+        )
+
+    scenario_name = state.get("active_scenario")
+    if scenario_name not in SCENARIOS:
+        scenario_name = engine_scenario or state.get("scenario_name")
+    if scenario_name not in SCENARIOS:
+        scenario_name = SCENARIO_NAMES[0]
+
+    config = engine.config if engine is not None else SCENARIOS[scenario_name]
+    camera = engine.camera if engine is not None else None
+    defaults = {
+        "active_page": NAV_ITEMS[0],
+        "scenario_name": scenario_name,
+        "active_scenario": scenario_name,
+        "running": False,
+        "paused": False,
+        "last_output": engine.get_last_output() if engine is not None else None,
+        "last_frame_wall_time": None,
+        "target_id": (
+            engine.target_gen.primary_id
+            if engine is not None
+            else config["targets"]["primary_target_id"]
+        ),
+        "disturbance_preset": (
+            engine.disturbances.preset_name
+            if engine is not None
+            else config["disturbances"]["preset"]
+        ),
+        "applied_disturbance_preset": (
+            engine.disturbances.preset_name
+            if engine is not None
+            else config["disturbances"]["preset"]
+        ),
+        "camera_mode": camera.mode if camera is not None else config["camera"]["mode"],
+        "applied_camera_mode": camera.mode if camera is not None else config["camera"]["mode"],
+        "manual_pan_deg": (
+            camera.pan_deg if camera is not None else config["camera"]["initial_pan_deg"]
+        ),
+        "manual_tilt_deg": (
+            camera.tilt_deg if camera is not None else config["camera"]["initial_tilt_deg"]
+        ),
+    }
+    for key, value in defaults.items():
+        if key not in state:
+            state[key] = value
+
+
 def _reset_mission() -> None:
     engine = st.session_state.engine
     engine.reset_mission()
@@ -303,6 +363,8 @@ NAV_ITEMS = [
     "Mission Reports",
     "System Information",
 ]
+
+_initialize_session_state()
 
 st.markdown('<div class="mission-kicker">VIRTUAL FSOC · POINTING, ACQUISITION & TRACKING</div>', unsafe_allow_html=True)
 
