@@ -1,0 +1,287 @@
+{
+  "mission_id": "ORB-20261220-190317-804",
+  "timestamp": "2026-12-20T19:03:17",
+  "completed_at": "2026-12-20T19:03:25",
+  "scenario_name": "Basic Target Acquisition",
+  "outcome": "STOPPED_BY_OPERATOR",
+  "metrics": {
+    "simulation_duration_s": 4.1,
+    "total_frames": 123,
+    "average_fps": 19.06,
+    "current_fps": 7.02,
+    "min_fps": 5.94,
+    "beacon_acquisition_time_s": 0.1,
+    "average_tracking_error_deg": 0.826,
+    "rms_tracking_error_deg": 1.569,
+    "max_tracking_error_deg": 6.719,
+    "current_angular_error_deg": 0.816,
+    "lock_retention_rate_pct": 72.73,
+    "detection_success_rate_pct": 87.8,
+    "average_reacquisition_time_s": null,
+    "average_processing_time_ms": 49.31,
+    "max_processing_time_ms": 167.98,
+    "successful_tracking_frames": 106,
+    "predicting_frames": 15,
+    "tracking_loss_frames": 0,
+    "tracking_loss_events": 0,
+    "reacquisition_events": 0
+  },
+  "disturbances": {
+    "preset": "SEVERE",
+    "atmospheric": {
+      "enabled": true,
+      "intensity": 0.8,
+      "jitter_px": 5.5,
+      "blur_strength": 0.75,
+      "scintillation": 0.55
+    },
+    "vibration": {
+      "enabled": true,
+      "intensity": 0.8,
+      "amplitude_deg": 0.65,
+      "frequency_hz": 7.5
+    },
+    "camera_motion": {
+      "enabled": true,
+      "intensity": 0.7,
+      "drift_deg_s": 0.85
+    },
+    "sensor_noise": {
+      "enabled": true,
+      "intensity": 0.75,
+      "gaussian_sigma": 18.0,
+      "salt_pepper_ratio": 0.005,
+      "occlusion_prob": 0.018
+    }
+  },
+  "configuration": {
+    "app": {
+      "name": "ORBITRACK AI",
+      "subtitle": "Virtual FSOC Pointing, Acquisition and Tracking Laboratory",
+      "version": "1.0.0",
+      "baseline_note": "Configurable project baseline parameters \u2014 not official ISRO-mandated specifications."
+    },
+    "simulation": {
+      "resolution_width": 1280,
+      "resolution_height": 720,
+      "target_fps": 30.0,
+      "duration_seconds": 30.0,
+      "speed_multiplier": 1.0,
+      "random_seed": 101,
+      "star_count": 260,
+      "show_grid": true,
+      "show_horizon": true
+    },
+    "camera": {
+      "hfov_deg": 30.0,
+      "vfov_deg": 20.0,
+      "pan_min_deg": -90.0,
+      "pan_max_deg": 90.0,
+      "tilt_min_deg": -45.0,
+      "tilt_max_deg": 45.0,
+      "initial_pan_deg": 0.0,
+      "initial_tilt_deg": 0.0,
+      "max_pan_speed_deg_s": 60.0,
+      "max_tilt_speed_deg_s": 45.0,
+      "mode": "AUTONOMOUS"
+    },
+    "targets": {
+      "count": 1,
+      "primary_target_id": "BCN-01",
+      "default_color": "GREEN",
+      "default_intensity": 0.95,
+      "default_radius_m": 0.45,
+      "default_speed_deg_s": 5.5,
+      "trajectory": "SINUSOIDAL",
+      "items": [
+        {
+          "id": "BCN-01",
+          "name": "Acquisition Beacon",
+          "trajectory": "LINEAR",
+          "color": "GREEN",
+          "intensity": 1.0,
+          "radius_m": 0.5,
+          "distance_m": 100.0,
+          "init_az_deg": 9.5,
+          "init_el_deg": -5.5,
+          "speed_deg_s": 1.8,
+          "direction_deg": 20.0,
+          "amplitude_az_deg": 12.0,
+          "amplitude_el_deg": 6.0,
+          "frequency_hz": 0.05,
+          "phase_deg": 0.0,
+          "is_decoy": false
+        }
+      ]
+    },
+    "vision": {
+      "color_profile": "GREEN",
+      "hsv_profiles": {
+        "GREEN": {
+          "h_low": 40,
+          "h_high": 88,
+          "s_low": 100,
+          "s_high": 255,
+          "v_low": 110,
+          "v_high": 255
+        },
+        "CYAN": {
+          "h_low": 80,
+          "h_high": 105,
+          "s_low": 100,
+          "s_high": 255,
+          "v_low": 110,
+          "v_high": 255
+        },
+        "RED": {
+          "h_low": 0,
+          "h_high": 12,
+          "s_low": 110,
+          "s_high": 255,
+          "v_low": 110,
+          "v_high": 255,
+          "h_low2": 168,
+          "h_high2": 180
+        },
+        "AMBER": {
+          "h_low": 15,
+          "h_high": 38,
+          "s_low": 110,
+          "s_high": 255,
+          "v_low": 110,
+          "v_high": 255
+        },
+        "WHITE": {
+          "h_low": 0,
+          "h_high": 180,
+          "s_low": 0,
+          "s_high": 65,
+          "v_low": 205,
+          "v_high": 255
+        }
+      },
+      "gaussian_kernel": 5,
+      "morph_open_kernel": 3,
+      "morph_close_kernel": 5,
+      "min_contour_area": 8.0,
+      "max_contour_area": 18000.0,
+      "min_circularity": 0.35,
+      "adaptive_brightness": true,
+      "min_confidence": 0.32
+    },
+    "kalman": {
+      "process_noise": 18.0,
+      "measurement_noise": 3.5,
+      "initial_covariance": 250.0,
+      "max_predict_frames": 22,
+      "max_lost_frames": 45,
+      "lock_error_deg": 1.25,
+      "lock_confirm_frames": 5,
+      "acquisition_timeout_s": 10.0,
+      "association_gate_px": 180.0
+    },
+    "pid": {
+      "pan_kp": 8.0,
+      "pan_ki": 2.4,
+      "pan_kd": 0.25,
+      "tilt_kp": 8.0,
+      "tilt_ki": 2.4,
+      "tilt_kd": 0.25,
+      "integral_limit": 35.0,
+      "deadband_deg": 0.04,
+      "derivative_alpha": 0.3,
+      "output_smoothing": 0.85
+    },
+    "disturbances": {
+      "preset": "SEVERE",
+      "atmospheric": {
+        "enabled": true,
+        "intensity": 0.8,
+        "jitter_px": 5.5,
+        "blur_strength": 0.75,
+        "scintillation": 0.55,
+        "warp_strength": 0.7
+      },
+      "vibration": {
+        "enabled": true,
+        "intensity": 0.8,
+        "amplitude_deg": 0.65,
+        "frequency_hz": 7.5,
+        "random_jitter_deg": 0.28,
+        "impulse_prob": 0.025,
+        "impulse_deg": 1.8
+      },
+      "camera_motion": {
+        "enabled": true,
+        "intensity": 0.7,
+        "drift_deg_s": 0.85,
+        "sudden_step_prob": 0.012,
+        "sudden_step_deg": 2.6
+      },
+      "sensor_noise": {
+        "enabled": true,
+        "intensity": 0.75,
+        "gaussian_sigma": 18.0,
+        "salt_pepper_ratio": 0.005,
+        "brightness_fluctuation": 0.22,
+        "occlusion_prob": 0.018,
+        "occlusion_duration_s": 0.65
+      }
+    },
+    "scenario": {
+      "name": "Basic Target Acquisition",
+      "description": "Slowly drifting primary optical beacon initially offset from boresight. Validates initial acquisition, centroid estimation, and settling time."
+    }
+  },
+  "events": [
+    {
+      "sim_time_s": 0.1,
+      "type": "ACQUISITION",
+      "description": "Primary beacon acquired at t=0.10s."
+    }
+  ],
+  "validation": {
+    "total_score": 90.4,
+    "categories": [
+      {
+        "category": "Functional Completeness",
+        "weight": 25.0,
+        "score": 22.03,
+        "pct": 88.1
+      },
+      {
+        "category": "Beacon Acquisition & Detection",
+        "weight": 20.0,
+        "score": 19.2,
+        "pct": 96.0
+      },
+      {
+        "category": "Continuous Tracking Performance",
+        "weight": 20.0,
+        "score": 15.93,
+        "pct": 79.7
+      },
+      {
+        "category": "Disturbance Handling & Recovery",
+        "weight": 15.0,
+        "score": 13.24,
+        "pct": 88.3
+      },
+      {
+        "category": "Performance Analytics",
+        "weight": 10.0,
+        "score": 10.0,
+        "pct": 100.0
+      },
+      {
+        "category": "Documentation & Usability",
+        "weight": 10.0,
+        "score": 10.0,
+        "pct": 100.0
+      }
+    ],
+    "note": "Project-defined internal validation framework derived from measured simulation telemetry (not official ISRO rubric)."
+  },
+  "csv_path": "C:\\Users\\HP\\Downloads\\cropwise\\ORBITRACK_AI\\logs\\ORB-20261220-190317-804_telemetry.csv",
+  "json_path": "C:\\Users\\HP\\Downloads\\cropwise\\ORBITRACK_AI\\logs\\ORB-20261220-190317-804_summary.json"
+}
